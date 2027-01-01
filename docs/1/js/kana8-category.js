@@ -12,7 +12,6 @@ const RAW = Object.freeze({
   ]),
   handakuon: Object.freeze([48, 51, 54, 57, 60]),
 });
-//const shift = (arr, offset=0) => 0===offset ? arr : arr.map((n) => n + offset);
 const shift = (arr, isKata) => isKata ? arr.map((n) => n + offset) : arr;
 const getCached = (cache, key, compute) => {
   if (!(key in cache)) {
@@ -21,14 +20,11 @@ const getCached = (cache, key, compute) => {
   return cache[key];
 };
 const seq = (len, offset) => Object.freeze(Array.from({length:len}, (_, i) => i + offset));
-//const makeSeion = (kogakiAll, offset) => Array.from({ length: KANA_COUNT }, (_, i) => i + offset).filter((idx) =>
-//const makeSeion = (kogakiAll, offset=0) => seq(KANA_COUNT, offset).filter((idx) =>
 const makeSeion = (kogakiAll, isKata) => seq(KANA_COUNT, isKata ? KANA_COUNT : 0).filter((idx) =>
     !RAW.dakuon.includes(idx) &&
     !RAW.handakuon.includes(idx) &&
     !kogakiAll.includes(idx)
 );
-//const makeYouon = (offset, cache) => Object.freeze({
 const makeYouon = (isKata, cache) => Object.freeze({
     get gai() {return getCached(cache, 'youon.gai', () => shift(RAW.youonGai, isKata));},
     get wa() {return getCached(cache, 'youon.wa', () => shift(RAW.youonWa, isKata));},
@@ -55,22 +51,16 @@ const makeKana = (isKana) => {
     });
 }
 export const indexies = {
-    kana:{hira:makeKana(false), kata:makeKana(true)},
+    ja:{
+        kana:{hira:makeKana(false), kata:makeKana(true)},
+        yaku:seq(13, 166),
+        space:[179],
+    },
     num:seq(10, 180),
-    letter:{up:seq(26, 190), low:seq(26, 216)},
-}
-/*
-export const Kana = Object.freeze({
-    hira: makeKana(false),
-    kata: makeKana(true),
-});
-//export const hira = makeKana(0);
-//export const kata = makeKana(KANA_COUNT);
-//export const Num = Object.freeze(Array.from({length:10}, (_, i) => i + 180));
-export const Num = seq(10, 180);
-export const Letter = Object.freeze({
-    up: seq(26, 190),
-    low: seq(26, 216),
-});
-*/
-
+    en:{
+        letter:{up:seq(26, 190), low:seq(26, 216)},
+        punctuation:seq(12, 242),
+        space:[254],
+    },
+    newline:[255],
+};

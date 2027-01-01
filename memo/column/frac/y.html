@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+  .vertical-text {
+    writing-mode: vertical-rl;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+  }
+
+  .tcy-num {
+    text-combine-upright: all;
+    display: inline-block;
+    line-height: 1;
+  }
+
+  /* 日付用：ご提示いただいた比率（scale(3.0, 0.5)）をそのまま適用 */
+  .tcy-slash-date {
+    text-combine-upright: all;
+    display: inline-block;
+    transform: scale(3.0, 0.5);
+    line-height: 1;
+    margin: -0.25em 0;
+  }
+
+  /* 分数用：フォントの斜めグリフは透明化し、確実な水平線（border）を引く */
+  .tcy-slash-frac {
+    text-combine-upright: all;
+    display: inline-block;
+    color: transparent; /* 文字自体は透明にしてコピペ・読み上げ用に残す */
+    width: 1em;         /* 括線の長さ */
+    height: 0;
+    border-top: 1.5px solid currentColor; /* 確実な水平線 */
+    /* currentColorを使うため、線自体の色は親要素から別途指定 */
+    border-top-color: #000; 
+    line-height: 1;
+    margin: 0.15em 0;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 日付：元の比率を維持 -->
+  <div class="vertical-text">
+    開催日は<span class="tcy-num">2027</span>年<span class="tcy-num">12</span><span class="tcy-slash-date">/</span><span class="tcy-num">31</span>です。
+  </div>
+
+  <!-- 分数：フォントに依存しない完全な水平線（テキストデータは 7/39 のまま） -->
+  <div class="vertical-text">
+    分数の値は<span class="tcy-num">7</span><span class="tcy-slash-frac">/</span><span class="tcy-num">39</span>です。
+  </div>
+
+</body>
+</html>
+

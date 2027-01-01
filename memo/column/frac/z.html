@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+  .vertical-text {
+    writing-mode: vertical-rl;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+    border: 1px solid #ccc;
+    padding: 1em;
+    height: 350px;
+  }
+
+  .horizontal-text {
+    writing-mode: horizontal-tb;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    border: 1px solid #ccc;
+    padding: 1em;
+    margin-top: 1em;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 縦書きコンテナ -->
+  <div class="vertical-text">
+    開催日は<v-tcy>2027</v-tcy>年<v-date>12/31</v-date>です。<br>
+    分数の値は<v-frac>7/39</v-frac>です。<br>
+    開始時刻は<v-time>12:34</v-time>からです。
+  </div>
+
+  <!-- 横書きコンテナ（全く同じタグのまま通常の横書きになる） -->
+  <div class="horizontal-text">
+    開催日は<v-tcy>2027</v-tcy>年<v-date>12/31</v-date>です。<br>
+    分数の値は<v-frac>7/39</v-frac>です。<br>
+    開始時刻は<v-time>12:34</v-time>からです。
+  </div>
+
+<script>
+// 共通のベースクラス（Shadow DOMを使わずLight DOMで展開し、コピペと継承を完全維持）
+class VerticalUnitBase extends HTMLElement {
+  connectedCallback() {
+    if (this.dataset.parsed) return;
+    const raw = this.textContent.trim();
+    const parts = this.parseText(raw);
+    if (!parts) return;
+
+    this.dataset.parsed = "true";
+    this.innerHTML = `
+      <span class="vu-a">${parts[0]}</span><span class="vu-sep">${parts[1]}</span><span class="vu-b">${parts[2]}</span>
+    `;
+  }
+  parseText(text) { return null; }
+}
+
+// 1. 日付 (<v-date>12/31</v-date>)
+class VDate extends VerticalUnitBase {
+  parseText(text) {
+    const m = text.match(/^(\d+)(\/)(\d+)$/);
+    return m ? [m[1], m[2], m[3]] : null;
+  }
+}
+
+// 2. 分数 (<v-frac>7/39</v-frac>)
+class VFrac extends VerticalUnitBase {
+  parseText(text) {
+    // 通常の / と 分数スラッシュ ⁄ の両方に対応
+    const m = text.match(/^(\d+)([\/⁄])(\d+)$/);
+    return m ? [m[1], m[2], m[3]] : null;
+  }
+}
+
+// 3. 時刻 (<v-time>12:34</v-time>)
+class VTime extends VerticalUnitBase {
+  parseText(text) {
+    const m = text.match(/^(\d+)(:)(\d+)$/);
+    return m ? [m[1], m[2], m[3]] : null;
+  }
+}
+
+// 4. 単なる縦中横 (<v-tcy>2027</v-tcy>)
+class VTcy extends HTMLElement {}
+
+customElements.define('v-date', VDate);
+customElements.define('v-frac', VFrac);
+customElements.define('v-time', VTime);
+customElements.define('v-tcy', VTcy);
+
+// スタイルの注入（縦書きの時だけ自動適用するコンテナ/コンテキスト判定）
+const style = document.createElement('style');
+style.textContent = `
+  /* 縦書き環境下（vertical-rl / vertical-lr）でのみ発動するルール */
+  [style*="vertical-rl"] v-date, .vertical-text v-date,
+  [style*="vertical-rl"] v-frac, .vertical-text v-frac,
+  [style*="vertical-rl"] v-time, .vertical-text v-time,
+  [style*="vertical-rl"] v-tcy,  .vertical-text v-tcy {
+    display: inline;
+  }
+
+  /* 共通：数字の縦中横 */
+  .vertical-text v-tcy,
+  .vertical-text .vu-a,
+  .vertical-text .vu-b {
+    text-combine-upright: all;
+    display: inline-block;
+    line-height: 1;
+  }
+
+  /* 日付の区切り（元の比率 scale(3.0, 0.5) を適用） */
+  .vertical-text v-date .vu-sep {
+    text-combine-upright: all;
+    display: inline-block;
+    transform: scale(3.0, 0.5);
+    line-height: 1;
+    margin: -0.25em 0;
+  }
+
+  /* 分数の括線（テキストとして / を保持しつつ、確実な水平線を描画） */
+  .vertical-text v-frac .vu-a,
+  .vertical-text v-frac .vu-b {
+    transform: scaleY(0.85);
+  }
+  .vertical-text v-frac .vu-sep {
+    text-combine-upright: all;
+    display: inline-block;
+    position: relative;
+    color: transparent;
+    width: 1.1em;
+    height: 0.25em;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .vertical-text v-frac .vu-sep::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1.5px solid currentColor;
+    /* 親の文字色を継承させるため、sep自体のcolorではなく親を参照するハック */
+  }
+  /* 親要素の文字色をボーダーに確実に反映させるための指定 */
+  .vertical-text v-frac {
+    color: inherit;
+  }
+  .vertical-text v-frac .vu-sep::after {
+    border-top-color: CanvasText; /* または任意の指定色 */
+  }
+
+  /* 時刻のコロン（縦書き時は横並びの2点「‥」のように寝かせる） */
+  .vertical-text v-time .vu-sep {
+    text-combine-upright: all;
+    display: inline-block;
+    transform: rotate(90deg) scale(1.1);
+    line-height: 1;
+    margin: -0.2em 0;
+  }
+`;
+document.head.appendChild(style);
+</script>
+
+</body>
+</html>
+

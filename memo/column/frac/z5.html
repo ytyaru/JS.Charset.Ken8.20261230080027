@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>縦書き組版コンポーネント（桁数自動判定・横倒しフォールバック版）</title>
+<style>
+  body {
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+  }
+
+  .controls {
+    font-size: 14px;
+    margin-bottom: 1em;
+    font-family: sans-serif;
+  }
+
+  .vertical-text {
+    writing-mode: vertical-rl;
+    border: 1px solid #ccc;
+    padding: 1em;
+    height: 500px;
+    margin-bottom: 1em;
+  }
+
+  .horizontal-text {
+    writing-mode: horizontal-tb;
+    border: 1px solid #ccc;
+    padding: 1em;
+  }
+</style>
+</head>
+<body>
+
+  <div class="controls">
+    フォント切替テスト：
+    <button onclick="setFont('serif')">明朝（プロポーショナル）</button>
+    <button onclick="setFont('sans-serif')">ゴシック（プロポーショナル）</button>
+    <button onclick="setFont('monospace')">等幅フォント（Monospace）</button>
+  </div>
+
+  <div id="v-container" class="vertical-text"></div>
+  <div id="h-container" class="horizontal-text"></div>
+
+<script>
+// 0. テスト原稿（2桁以内のケースと、3桁以上・小数の横倒しケースを混在）
+const sourceText = `日付（2桁）：{date:12/31}〜{date:1/5}
+日付（年あり）：{date:2027/12/31}
+時刻：{time:12:34}〜{time:12:34:56}
+比率（2桁以内）：{rate:16:9}、{rate:1:2:3}
+比率（3桁含む）：{rate:1:22:333}、{rate:1920:1080}
+分数（2桁以内）：{frac:7/39}
+分数（3桁含む）：{frac:100/250}
+小数（全体横倒し）：{float:0.1234}、{float:-0.5}
+パス（全体横倒し）：{path:~/dir/file.txt}`;
+
+// 1. 簡易構文パーサー
+function parseCustomSyntax(text) {
+  const ESC_L = "\uE000";
+  const ESC_R = "\uE001";
+  let processed = text
+    .replace(/\\\{/g, ESC_L)
+    .replace(/\\\}/g, ESC_R);
+
+  processed = processed
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br>");
+
+  processed = processed.replace(/\{(date|time|rate|frac|float|path):([^}]+)\}/g, (match, type, val) => {
+    const tagMap = {
+      date: 'v-date',
+      time: 'v-time',
+      rate: 'v-rate',
+      frac: 'v-frac',
+      float: 'v-float',
+      path: 'v-path'
+    };
+    const tag = tagMap[type];
+    return tag ? `<${tag}>${val}</${tag}>` : match;
+  });
+
+  return processed
+    .replace(new RegExp(ESC_L, 'g'), '{')
+    .replace(new RegExp(ESC_R, 'g'), '}');
+}
+
+// 2. Web Components 定義
+class VerticalFormatBase extends HTMLElement {
+  connectedCallback() {
+    if (this.dataset.parsed) return;
+    const raw = this.textContent.trim();
+    const html = this.formatHTML(raw);
+    this.dataset.parsed = "true";
+    // フォーマット対象外（3桁以上など）の場合はHTML変換せず、そのまま横倒しテキストとして残す
+    if (html) {
+      this.innerHTML = html;
+    }
+  }
+  formatHTML(text) { return null; }
+}
+
+// 年月日：すべて2桁以内（12/31など）なら縦中横、4桁年を含む（2027/12/31）なら全体横倒し
+class VDate extends VerticalFormatBase {
+  formatHTML(text) {
+    const parts = text.split('/');
+    if (parts.length < 2 || parts.length > 3) return null;
+    // 1つでも3桁以上があれば null を返して全体横倒しにする
+    if (!parts.every(p => /^\d{1,2}$/.test(p))) return null;
+    return parts
+      .map(num => `<span class="vf-tcy">${num}</span>`)
+      .join('<span class="vf-slash">/</span>');
+  }
+}
+
+// 時刻 & 比率：すべての要素が2桁以内なら縦中横、1つでも3桁以上があれば全体横倒し
+class VColonSeries extends VerticalFormatBase {
+  formatHTML(text) {
+    const parts = text.split(':');
+    if (parts.length < 2) return null;
+    if (!parts.every(p => /^\d{1,2}$/.test(p))) return null;
+    return parts
+      .map(num => `<span class="vf-tcy">${num}</span>`)
+      .join('<span class="vf-colon">:</span>');
+  }
+}
+class VTime extends VColonSeries {}
+class VRate extends VColonSeries {}
+
+// 分数：分子・分母ともに2桁以内なら縦中横＋水平線、どちらかが3桁以上（または負数）なら全体横倒し
+class VFrac extends VerticalFormatBase {
+  formatHTML(text) {
+    const m = text.match(/^(\d{1,2})([\/⁄])(\d{1,2})$/);
+    if (!m) return null;
+    return `<span class="vf-tcy">${m[1]}</span><span class="vf-bar">${m[2]}</span><span class="vf-tcy">${m[3]}</span>`;
+  }
+}
+
+// 小数：常に3文字以上になるため、変換せず全体を自然な横倒しにする
+class VFloat extends VerticalFormatBase {
+  formatHTML(text) { return null; }
+}
+
+// パス：全体を自然な横倒しにする
+class VPath extends VerticalFormatBase {
+  formatHTML(text) { return null; }
+}
+
+customElements.define('v-date', VDate);
+customElements.define('v-time', VTime);
+customElements.define('v-rate', VRate);
+customElements.define('v-frac', VFrac);
+customElements.define('v-float', VFloat);
+customElements.define('v-path', VPath);
+
+// 3. スタイル定義
+const style = document.createElement('style');
+style.textContent = `
+  .vertical-text .vf-tcy {
+    text-combine-upright: all;
+  }
+
+  /* 日付のスラッシュ */
+  .vertical-text .vf-slash {
+    text-combine-upright: all;
+    display: inline-block;
+    transform: scale(3.0, 0.5);
+    line-height: 1;
+    margin: -0.25em 0;
+  }
+
+  /* 分数の括線 */
+  .vertical-text .vf-bar {
+    text-combine-upright: all;
+    display: inline-block;
+    position: relative;
+    color: transparent;
+    width: 1em;
+    height: 0.25em;
+    line-height: 1;
+  }
+  .vertical-text .vf-bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px solid CanvasText;
+  }
+
+  /* 時刻・比率のコロン */
+  .vertical-text .vf-colon {
+    text-combine-upright: all;
+    display: inline-block;
+    position: relative;
+    color: transparent;
+    width: 1em;
+    height: 0.4em;
+    line-height: 1;
+  }
+  .vertical-text .vf-colon::after {
+    content: "‥";
+    color: CanvasText;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    line-height: 1;
+  }
+`;
+document.head.appendChild(style);
+
+// 4. 描画実行
+const parsedHTML = parseCustomSyntax(sourceText);
+document.getElementById('v-container').innerHTML = parsedHTML;
+document.getElementById('h-container').innerHTML = parsedHTML;
+
+function setFont(family) {
+  document.body.style.fontFamily = family;
+}
+</script>
+
+</body>
+</html>
+

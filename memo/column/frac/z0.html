@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+  .vertical-text {
+    writing-mode: vertical-rl;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+    border: 1px solid #ccc;
+    padding: 1em;
+    height: 420px;
+  }
+
+  .horizontal-text {
+    writing-mode: horizontal-tb;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    border: 1px solid #ccc;
+    padding: 1em;
+    margin-top: 1em;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 縦書き -->
+  <div class="vertical-text">
+    開催日は<v-date>2027/12/31</v-date>と<v-date>1/5</v-date>です。<br>
+    時刻は<v-time>12:34</v-time>、比率は<v-ratio>16:9</v-ratio>です。<br>
+    分数は<v-frac>7/39</v-frac>、小数は<v-dec>0.1234</v-dec>です。
+  </div>
+
+  <!-- 横書き（同じHTMLのまま標準表示） -->
+  <div class="horizontal-text">
+    開催日は<v-date>2027/12/31</v-date>と<v-date>1/5</v-date>です。<br>
+    時刻は<v-time>12:34</v-time>、比率は<v-ratio>16:9</v-ratio>です。<br>
+    分数は<v-frac>7/39</v-frac>、小数は<v-dec>0.1234</v-dec>です。
+  </div>
+
+<script>
+class VerticalFormatBase extends HTMLElement {
+  connectedCallback() {
+    if (this.dataset.parsed) return;
+    const raw = this.textContent.trim();
+    const html = this.formatHTML(raw);
+    if (!html) return;
+    this.dataset.parsed = "true";
+    this.innerHTML = html;
+  }
+  formatHTML(text) { return null; }
+}
+
+// 1. 年月日 (<v-date>2027/12/31</v-date> または <v-date>12/31</v-date>)
+class VDate extends VerticalFormatBase {
+  formatHTML(text) {
+    // YYYY/MM/DD 形式（4桁年は縦組みで潰さず、月日のみ縦中横）
+    let m = text.match(/^(\d{4})(\/)(\d{1,2})(\/)(\d{1,2})$/);
+    if (m) {
+      return `<span class="vf-upright">${m[1]}</span><span class="vf-slash">${m[2]}</span><span class="vf-tcy">${m[3]}</span><span class="vf-slash">${m[4]}</span><span class="vf-tcy">${m[5]}</span>`;
+    }
+    // MM/DD 形式
+    m = text.match(/^(\d{1,2})(\/)(\d{1,2})$/);
+    if (m) {
+      return `<span class="vf-tcy">${m[1]}</span><span class="vf-slash">${m[2]}</span><span class="vf-tcy">${m[3]}</span>`;
+    }
+    return null;
+  }
+}
+
+// 2. 時刻 (<v-time>12:34</v-time>) & 3. 比率 (<v-ratio>16:9</v-ratio>)
+class VColonBase extends VerticalFormatBase {
+  formatHTML(text) {
+    const m = text.match(/^(\d{1,2})(:)(\d{1,2})$/);
+    if (!m) return null;
+    // コロンはコピー用に保持しつつ、視覚的には中央揃えの2点リーダー等で表現可能
+    return `<span class="vf-tcy">${m[1]}</span><span class="vf-colon" aria-label=":">${m[2]}</span><span class="vf-tcy">${m[3]}</span>`;
+  }
+}
+class VTime extends VColonBase {}
+class VRatio extends VColonBase {}
+
+// 4. 分数 (<v-frac>7/39</v-frac>)
+class VFrac extends VerticalFormatBase {
+  formatHTML(text) {
+    const m = text.match(/^(\d{1,3})([\/⁄])(\d{1,3})$/);
+    if (!m) return null;
+    return `<span class="vf-tcy">${m[1]}</span><span class="vf-bar">${m[2]}</span><span class="vf-tcy">${m[3]}</span>`;
+  }
+}
+
+// 5. 小数 (<v-dec>0.1234</v-dec>)
+class VDec extends VerticalFormatBase {
+  formatHTML(text) {
+    const m = text.match(/^(\d+)(\.)(\d+)$/);
+    if (!m) return null;
+    // 整数部は2桁までなら縦中横、小数点以下は1桁ずつ縦組みにして行幅を広げない
+    const intClass = m[1].length <= 2 ? 'vf-tcy' : 'vf-upright';
+    return `<span class="${intClass}">${m[1]}</span><span class="vf-dot">${m[2]}</span><span class="vf-upright">${m[3]}</span>`;
+  }
+}
+
+customElements.define('v-date', VDate);
+customElements.define('v-time', VTime);
+customElements.define('v-ratio', VRatio);
+customElements.define('v-frac', VFrac);
+customElements.define('v-dec', VDec);
+
+const style = document.createElement('style');
+style.textContent = `
+  /* 縦書きコンテナ配下でのみ適用（transformを極力排除しぼやけを防止） */
+  .vertical-text .vf-tcy {
+    text-combine-upright: all;
+    /* transformを使わないため文字がぼやけず、高さも縮まない */
+  }
+
+  /* 4桁年や小数点以下など、1桁ずつ正立（縦組み）させる数字 */
+  .vertical-text .vf-upright {
+    text-orientation: upright;
+  }
+
+  /* 日付のスラッシュ（ご指定の比率を適用） */
+  .vertical-text .vf-slash {
+    text-combine-upright: all;
+    display: inline-block;
+    transform: scale(3.0, 0.5);
+    line-height: 1;
+    margin: -0.25em 0;
+  }
+
+  /* 分数の括線（完全な水平線・コピー時は / を維持） */
+  .vertical-text .vf-bar {
+    text-combine-upright: all;
+    display: inline-block;
+    position: relative;
+    color: transparent;
+    width: 1em;
+    height: 0.2em;
+    line-height: 1;
+    vertical-align: middle;
+  }
+  .vertical-text .vf-bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px solid CanvasText;
+  }
+
+  /* 時刻・比率のコロン（回転を使わず、中央揃えの横2点で描画してズレとぼやけを解消） */
+  .vertical-text .vf-colon {
+    text-combine-upright: all;
+    display: inline-block;
+    position: relative;
+    color: transparent;
+    width: 1em;
+    height: 0.4em;
+    line-height: 1;
+  }
+  .vertical-text .vf-colon::after {
+    content: "‥"; /* 全角2点リーダーを横向き（縦中横）で中央配置 */
+    color: CanvasText;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    line-height: 1;
+  }
+
+  /* 小数点（縦中横で中央に正立） */
+  .vertical-text .vf-dot {
+    text-combine-upright: all;
+    display: inline-block;
+    width: 1em;
+    text-align: center;
+    line-height: 0.6;
+  }
+`;
+document.head.appendChild(style);
+</script>
+
+</body>
+</html>
+

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+  /* 縦書きのコンテナ */
+  .vertical-text {
+    writing-mode: vertical-rl;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+  }
+
+  /* 1. 月・日の縦中横（2桁を1文字幅に収める） */
+  .tcy-num {
+    text-combine-upright: all;
+    display: inline-block;
+    line-height: 1;
+  }
+
+  /* 2. 半角スラッシュの平体・縮小表現 */
+  .tcy-slash {
+    text-combine-upright: all; /* 縦書き内で正立させる */
+    display: inline-block;
+    transform: scale(3.0, 0.5);
+    line-height: 1;
+    /* 上下の余白を詰めて分数らしく密着させる */
+    margin: -0.25em 0;
+  }
+</style>
+</head>
+<body>
+
+  <div class="vertical-text">
+    開催日は<span class="tcy-num">2027</span>年<span class="tcy-num">12</span><span class="tcy-slash">/</span><span class="tcy-num">31</span>です。
+  </div>
+  <div class="vertical-text">
+    分数の値は<span class="tcy-num">7</span><span class="tcy-slash">/</span><span class="tcy-num">39</span>です。
+  </div>
+
+
+</body>
+</html>
+

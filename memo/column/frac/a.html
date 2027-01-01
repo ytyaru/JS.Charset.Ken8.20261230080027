@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+  /* 縦書きのコンテナ */
+  .vertical-text {
+    writing-mode: vertical-rl;
+    font-size: 24px;
+    line-height: 1.8;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    height: 300px;
+    padding: 20px;
+  }
+
+  /* 分数日付のラッパー（縦中横にして1文字分の枠に収める） */
+  .date-fraction {
+    text-combine-upright: all;
+    -webkit-text-combine: horizontal; /* Safari対応 */
+    display: inline-block;
+    position: relative;
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+    line-height: 1;
+  }
+
+  /* 分子（12）と分母（31）の共通スタイル */
+  .date-fraction .num {
+    position: absolute;
+    font-size: 0.48em; /* 文字を小さくする */
+    font-weight: bold;
+    line-height: 1;
+    /* 平体にする（横幅を1.15倍、縦幅を0.75倍に圧縮） */
+    transform: scale(1.15, 0.75);
+    letter-spacing: -0.05em;
+  }
+
+  /* 分子（左上）の位置 */
+  .date-fraction .month {
+    top: 0.08em;
+    left: 0.02em;
+    transform-origin: top left;
+  }
+
+  /* 分母（右下）の位置 */
+  .date-fraction .day {
+    bottom: 0.08em;
+    right: 0.02em;
+    transform-origin: bottom right;
+  }
+
+  /* 分数の斜め線 */
+  .date-fraction::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1.15em; /* 斜め線の長さ */
+    height: 1px;   /* 斜め線の太さ */
+    background-color: currentColor; /* 文字と同じ色にする */
+    /* 中央を基準に-45度回転させて斜め線にする */
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+</style>
+</head>
+<body>
+
+<div class="vertical-text">
+  今年の締め切りは<span class="date-fraction"><span class="num month">12</span><span class="num day">31</span></span>までです。
+</div>
+
+</body>
+</html>
+

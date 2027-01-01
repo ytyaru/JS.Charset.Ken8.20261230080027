@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<style>
+  .vertical-text {
+    writing-mode: vertical-rl;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+    font-size: 24px;
+    line-height: 1.8;
+    letter-spacing: 0.05em;
+  }
+
+  /* 縦中横の数字 */
+  .tcy-num {
+    text-combine-upright: all;
+    display: inline-block;
+    line-height: 1;
+  }
+
+  /* 分数用の縦中横数字（少し平体にして上下に詰めやすくする） */
+  .frac-num {
+    text-combine-upright: all;
+    display: inline-block;
+    transform: scaleY(0.8);
+    line-height: 1;
+  }
+
+  /* 1. 分数の括線（横棒）：U+2044 を回転させて水平にする */
+  .frac-bar {
+    text-combine-upright: all;
+    display: inline-block;
+    line-height: 1;
+    /* 斜め(約60度)の線を水平(0度)に寝かせ、横幅を少し伸ばす */
+    transform: rotate(60deg) scaleY(1.2);
+    /* 上下の数字と密着させる */
+    margin: -0.35em 0;
+  }
+
+  /* 2. 日付の区切り線（斜めのまま、または少し平体） */
+  .date-sep {
+    text-combine-upright: all;
+    display: inline-block;
+    line-height: 1;
+    transform: scale(1.2, 0.6);
+    margin: -0.2em 0;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 日付：U+002F (/) を使用 -->
+  <div class="vertical-text">
+    開催日は<span class="tcy-num">2027</span>年<span class="tcy-num">12</span><span class="date-sep">/</span><span class="tcy-num">31</span>です。
+  </div>
+
+  <!-- 分数：U+2044 (⁄) を使用し、CSSで横棒化 -->
+  <div class="vertical-text">
+    分数の値は<span class="frac-num">7</span><span class="frac-bar">&frasl;</span><span class="frac-num">39</span>です。
+  </div>
+
+</body>
+</html>
+
